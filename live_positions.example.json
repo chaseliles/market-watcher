@@ -1,0 +1,8 @@
+{
+  "account": "demo",
+  "updated": "2026-01-02T09:00:00-06:00",
+  "options": [
+    {"symbol": "XYZ", "expiry": "2027-01-15", "strike": 50, "type": "call", "qty": 2, "avg_cost": 3.20}
+  ],
+  "equities": []
+}

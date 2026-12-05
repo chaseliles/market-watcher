@@ -1,0 +1,11 @@
+# runtime state and private config
+*.json
+!*.example.json
+sender.key
+*.log
+*.log.*
+sim/
+clerk_baseline.txt
+__pycache__/
+*.pyc
+*.tmp

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market Watch</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--mut:#8b949e;--g:#3fb950;--r:#f85149;--y:#d29922;--b:#58a6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;background:#0d1117ee;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+h1{font-size:17px;margin:0 8px 0 0}h2{font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px}
+main{padding:4px 14px 40px;max-width:1100px;margin:auto}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.ok{color:var(--g);border-color:#238636}.bad{color:var(--r);border-color:#da3633}.warn{color:var(--y);border-color:#9e6a03}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h3{margin:0 0 2px;font-size:16px}.sub{color:var(--mut);font-size:12px;margin-bottom:8px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:14px}.kv div span{color:var(--mut);font-size:12px;display:block}
+.big{font-size:22px;font-weight:600}.g{color:var(--g)}.r{color:var(--r)}.y{color:var(--y)}
+.bar{position:relative;height:8px;background:#21262d;border-radius:4px;margin:10px 0 4px}.bar i{position:absolute;top:-3px;width:2px;height:14px}
+.bar b{position:absolute;top:-4px;width:10px;height:16px;border-radius:3px;background:var(--b);margin-left:-5px}
+ul{list-style:none;margin:0;padding:0}li{border-bottom:1px solid var(--line);padding:7px 0;font-size:13px}li:last-child{border:0}
+.t{color:var(--mut);font-size:11px;margin-right:6px}a{color:var(--b);text-decoration:none}
+.tag{font-size:11px;padding:1px 6px;border-radius:4px;background:#21262d;margin-right:6px}
+.empty{color:var(--mut);font-size:13px}
+</style></head><body>
+<header><h1>📈 Market Watch</h1><span id="mkt" class="pill">…</span><span id="feed" class="pill">feed …</span>
+<span id="chk" class="pill">last check …</span><span id="wk" class="pill">wakes today …</span><span id="dg" class="pill">digest …</span></header>
+<main>
+<h2>Open positions</h2><div id="pos" class="grid"></div>
+<h2>Alerts (last 50)</h2><div class="card"><ul id="alerts"></ul></div>
+<h2>Overnight digest</h2><div class="card"><div id="dgh" class="sub"></div><ul id="digest"></ul></div>
+<h2>Headline watch</h2><div class="card"><div id="hh" class="sub"></div><ul id="headline"></ul></div>
+<h2>Research found</h2><div class="card"><div id="rh" class="sub"></div><ul id="research"></ul></div>
+<p class="sub" id="foot"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id), f=(v,d=2)=>v==null?'–':Number(v).toFixed(d);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function bar(p){const lo=Math.min(p.stop,p.bid??p.stop)*0.8, hi=Math.max(p.take_profit||p.trigger*1.4,p.peak_bid||0,p.bid||0)*1.1, x=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100));
+ let s=`<div class="bar"><i style="left:${x(p.stop)}%;background:var(--r)" title="stop"></i><i style="left:${x(p.cost)}%;background:var(--mut)" title="cost"></i><i style="left:${x(p.trigger)}%;background:var(--y)" title="trail trigger"></i>`;
+ if(p.take_profit)s+=`<i style="left:${x(p.take_profit)}%;background:var(--g)" title="take profit"></i>`;
+ if(p.trail_px)s+=`<i style="left:${x(p.trail_px)}%;background:#a371f7" title="trail"></i>`;
+ if(p.bid!=null)s+=`<b style="left:${x(p.bid)}%" title="bid"></b>`;
+ return s+`</div><div class="sub">🔴 stop · ⚪ cost · 🟡 trigger · 🟢 TP · 🟣 trail · 🔵 bid</div>`}
+async function load(){
+ try{const d=await (await fetch('dashboard.json?'+Date.now())).json();
+  $('mkt').textContent=d.market_open?'market OPEN':'closed · next '+d.next_open; $('mkt').className='pill '+(d.market_open?'ok':'');
+  const fd=d.feed||{}; $('feed').textContent=fd.fails?`feed FAIL ×${fd.fails}`:'feed OK'+(fd.last_ok?' '+fd.last_ok.slice(11,16):''); $('feed').className='pill '+(fd.fails>=5?'bad':fd.fails?'warn':'ok');
+  $('chk').textContent='last check '+(d.last_check||'–'); $('wk').textContent='wakes today '+(d.wakes_today??0);
+  const dc=d.digest_count||0; $('dg').textContent=dc?('digest '+dc+' pending · next '+(d.next_digest||'–')):('digest empty · next '+(d.next_digest||'–'));
+  $('dg').className='pill '+(dc?'warn':'');
+  $('pos').innerHTML=(d.positions||[]).map(p=>{const pc=p.pnl_pct, cl=pc==null?'':pc>=0?'g':'r';
+   return `<div class="card"><h3>${esc(p.symbol)} ${esc(p.occ.slice(-15,-9).replace(/(\d\d)(\d\d)(\d\d)/,'20$1-$2-$3'))} ${Number(p.occ.slice(-8))/1000}${p.occ.slice(-9,-8)} ×${p.qty}</h3>
+   <div class="sub">${esc(p.occ)} · time stop ${esc(p.time_stop||'–')}${p.active&&p.active.length?' · <span class="y">'+esc(p.active.join(', '))+'</span>':''}</div>
+   <div class="kv"><div><span>Bid / Ask (free feed)</span><b class="big">${f(p.bid)} / ${f(p.ask)}</b></div>
+   <div><span>P&L</span><b class="big ${cl}">${p.pnl==null?'–':(p.pnl>=0?'+$':'-$')+Math.abs(p.pnl).toFixed(2)}</b> <span class="${cl}" style="display:inline">${pc==null?'':(pc>=0?'+':'')+pc+'%'}</span></div>
+   <div><span>Cost</span>${f(p.cost)}</div><div><span>Underlying</span>${f(p.underlying)} <span style="display:inline" class="${(p.underlying_chg_pct||0)>=0?'g':'r'}">${p.underlying_chg_pct==null?'':(p.underlying_chg_pct>=0?'+':'')+p.underlying_chg_pct+'%'}</span></div>
+   <div><span>Stop (bid ≤)</span>${f(p.stop)}</div><div><span>Trail trigger (bid ≥)</span>${f(p.trigger,3)}</div>
+   <div><span>Trail</span>${p.trail_armed?'armed '+f(p.trail_px)+' ('+Math.round(p.trail_pct*100)+'%)':'not armed'}</div><div><span>Peak bid</span>${f(p.peak_bid)}</div>
+   <div><span>GTC take-profit</span>${f(p.take_profit)}</div><div><span>Stock volume vs avg</span>${p.volume_x==null?'–':p.volume_x+'×'}</div></div>${bar(p)}</div>`}).join('')||'<div class="empty">No open positions.</div>';
+  $('alerts').innerHTML=(d.alerts||[]).map(a=>`<li><span class="t">${esc(a.ts.slice(5,16))}</span><span class="tag">${esc(a.kind)}</span>${esc(a.occ)} ${esc(a.msg)}${a.woke!=null?' <span class="t">wake '+esc(a.woke)+'</span>':''}</li>`).join('')||'<li class="empty">No alerts yet.</li>';
+  $('dgh').innerHTML=(d.next_digest?('Next digest wake '+esc(d.next_digest)):'No upcoming trading day')+(d.digest_last_sent?' · last sent '+esc(d.digest_last_sent):'')+(d.book_source?' · book '+esc(d.book_source):'')+(d.book_asof?' · as of '+esc(d.book_asof):'');
+  $('digest').innerHTML=(d.pending_digest||[]).map(i=>`<li><span class="t">${esc((i.found||'').slice(5,16))}</span><span class="tag">${esc(i.kind||i.source||'item')}</span>${i.url?`<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title||i.reason||i.key)}</a>`:esc(i.title||i.reason||i.key)}</li>`).join('')||'<li class="empty">Nothing pending. Off-hours research and after-hours fills wait here until 07:30 CT on the next NYSE day.</li>';
+  const hl=d.headline||{}, hh=hl.health||{}; $('hh').innerHTML='Sources: '+Object.entries(hh).map(([k,v])=>`<span class="pill ${v.ok?'ok':'bad'}" title="${esc(v.last_err||JSON.stringify(v))}">${k}</span>`).join(' ')+(hh.quotes&&hh.quotes.ok?` · quotes ${esc(String(hh.quotes.n))} names, call ${esc(String(hh.quotes.call_s))}s, median age ${esc(String(hh.quotes.median_quote_age_s))}s`:'')+(hl.docket_last?' · dockets '+esc(hl.docket_last.slice(5,16)):'');
+  $('headline').innerHTML=(hl.recent||[]).map(i=>`<li><span class="t">${esc((i.ts||'').slice(5,16))}</span><span class="tag">${esc(i.kind)}</span>${esc(i.msg)}${i.woke?' <span class="tag">woke '+esc(String(i.woke))+'</span>':''}</li>`).join('')||'<li class="empty">No headline spikes, filings or docket hits yet.</li>';
+  const rh=d.research_health||{}; $('rh').innerHTML='Sources: '+Object.entries(rh).map(([k,v])=>`<span class="pill ${v.ok?'ok':'bad'}" title="${esc(v.last_err||'')}">${k}</span>`).join(' ')+(d.research_last?' · polled '+esc(d.research_last.slice(11,16)):'');
+  $('research').innerHTML=(d.research||[]).map(i=>`<li><span class="t">${esc((i.found||'').slice(5,16))}</span><span class="tag">${esc(i.source)}</span>${i.url?`<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>`:esc(i.title)}${i.woke!=null?' <span class="y">· woke the agent</span>':''}${i.primed?' <span class="t">(baseline)</span>':''}</li>`).join('')||'<li class="empty">Nothing new yet.</li>';
+  $('foot').textContent='Free-feed quotes (Yahoo, may lag ~15 min) — the agent confirms with the broker before any trade. Page refreshes every 30 s. Data '+(d.updated||'');
+ }catch(e){$('feed').textContent='dashboard data unavailable';$('feed').className='pill bad'}}
+load(); setInterval(load,30000);
+</script></body></html>

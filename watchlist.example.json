@@ -1,0 +1,20 @@
+{
+  "tickers": ["XYZ", "ABC"],
+  "index_symbol": "SPY",
+  "names": {"XYZ": ["Example Corp", "ExampleCo"], "ABC": ["Sample Industries"]},
+  "deal_words": "partner|agreement|order|supply|invest",
+  "docket_keywords": "DATA CENTER",
+  "docket_terms": [],
+  "docket_companies": [],
+  "params": {
+    "spike_poll_s": 15,
+    "window_s": 300,
+    "debounce_min": 10,
+    "max_spike_wakes_hour": 4,
+    "max_spike_wakes_day": 12,
+    "max_feed_wakes_hour": 4,
+    "max_feed_wakes_day": 12,
+    "max_partner_wakes_day": 3,
+    "extended_wake": false
+  }
+}
